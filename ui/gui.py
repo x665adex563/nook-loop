@@ -16,8 +16,14 @@ from PIL import Image, ImageDraw, ImageGrab, ImageTk
 from ui.command_fields import CommandFieldsMixin
 from ui.macro_settings import MacroSettingsMixin
 from ui.command_list import CommandListMixin
+from ui.command_actions import CommandActionsMixin
 
-class App(CommandFieldsMixin, MacroSettingsMixin, CommandListMixin):
+class App(
+    CommandFieldsMixin,
+    MacroSettingsMixin,
+    CommandListMixin,
+    CommandActionsMixin,
+):
     def __init__(self, root):
         self.root = root
 
@@ -1330,32 +1336,6 @@ class App(CommandFieldsMixin, MacroSettingsMixin, CommandListMixin):
             self.loading = False
             self.update_editor_visibility()
 
-    def add_command(self):
-        if not self.current_data:
-            return
-
-        if self.runner.is_running():
-            return
-
-        defaults = {
-            "鍵盤輸入": {"type": "key", "key": "", "hold_ms": 120},
-            "滑鼠點擊": {"type": "click", "x": 0, "y": 0},
-            "等待": {"type": "wait", "seconds": 1},
-            "範圍重複執行": {"type": "repeat_range", "count": 5},
-        }
-
-        command = defaults[self.kind_var.get()]
-
-        command["note"] = ""
-
-        self.current_data["commands"].append(command)
-
-        self.save_current()
-        self.refresh_commands()
-
-        self.root.update_idletasks()
-        self.command_canvas.yview_moveto(1)
-
     def start_command_drag(self, event, index, row):
         if self.runner.is_running():
             return
@@ -1678,53 +1658,6 @@ class App(CommandFieldsMixin, MacroSettingsMixin, CommandListMixin):
 
         self.save_current()
         self.refresh_commands()
-
-    def delete_command(self, index):
-        if self.runner.is_running():
-            return
-
-        if not self.current_data:
-            return
-
-        commands = self.current_data["commands"]
-
-        for i, command in enumerate(commands):
-            if command["type"] != "repeat_range" or i == index:
-                continue
-
-            count = command.get("range_count", 0)
-
-            if i < index <= i + count:
-                command["range_count"] = max(0, count - 1)
-
-        commands.pop(index)
-
-        self.save_current()
-        self.refresh_commands()
-
-    def capture_position(self, command, x_var, y_var):
-        if self.runner.is_running():
-            return
-
-        window = find_window(self.window_var.get())
-
-        if not window:
-            messagebox.showerror("擷取失敗", "找不到唯一的目標視窗")
-            return
-
-        def receive(x, y):
-            command["x"] = x
-            command["y"] = y
-
-            x_var.set(str(x))
-            y_var.set(str(y))
-
-            self.save_current()
-
-        try:
-            pick_coordinate(self.root, window["hwnd"], receive)
-        except Exception as error:
-            messagebox.showerror("擷取失敗", str(error))
 
     def register_hotkey(self):
         hotkeys = []
