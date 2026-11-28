@@ -211,7 +211,11 @@ class CommandDragMixin:
             commands[command_index]["range_count"] = count
 
         if index != target:
-            group_commands = commands[index : index + len(drag["group"]) - 1]
+            group_size = sum(
+                1 for widget in drag["group"] if getattr(widget, "is_command_row", False)
+            )
+
+            group_commands = commands[index : index + group_size]
 
             del commands[index : index + len(group_commands)]
             commands[target:target] = group_commands
