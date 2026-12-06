@@ -1,7 +1,7 @@
 from tkinter import messagebox
 
 from core.window_manager import find_window
-from ui.coordinate_picker import pick_coordinate
+from ui.coordinate_picker import pick_coordinate, pick_screen_coordinate
 
 
 class CommandActionsMixin:
@@ -58,12 +58,6 @@ class CommandActionsMixin:
         if self.runner.is_running():
             return
 
-        window = find_window(self.window_var.get())
-
-        if not window:
-            messagebox.showerror("擷取失敗", "找不到唯一的目標視窗")
-            return
-
         def receive(x, y):
             command["x"] = x
             command["y"] = y
@@ -74,6 +68,17 @@ class CommandActionsMixin:
             self.save_current()
 
         try:
-            pick_coordinate(self.root, window["hwnd"], receive)
+            if self.execution_mode_var.get() == "前景執行":
+                pick_screen_coordinate(self.root, receive)
+
+            else:
+                window = find_window(self.window_var.get())
+
+                if not window:
+                    messagebox.showerror("擷取失敗", "找不到唯一的目標視窗")
+                    return
+
+                pick_coordinate(self.root, window["hwnd"], receive)
+
         except Exception as error:
             messagebox.showerror("擷取失敗", str(error))

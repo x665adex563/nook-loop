@@ -103,7 +103,12 @@ class AppearanceMixin:
                 "selectforeground": "SystemHighlightText",
             }
 
-        for combo in (self.window_combo, self.mode_combo, self.kind_combo):
+        for combo in (
+            self.execution_mode_combo,
+            self.window_combo,
+            self.mode_combo,
+            self.kind_combo,
+        ):
             popdown = combo.tk.call("ttk::combobox::PopdownWindow", str(combo))
 
             combo.tk.call(

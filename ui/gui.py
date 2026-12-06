@@ -248,7 +248,33 @@ class App(
         window_row = ttk.Frame(settings)
         window_row.pack(fill=tk.X, pady=(3, 10))
 
-        ttk.Label(window_row, text="目標視窗").pack(side=tk.LEFT, padx=(0, 5))
+        self.execution_mode_options = {
+            "背景執行": "background",
+            "前景執行": "foreground",
+        }
+
+        self.execution_mode_var = tk.StringVar(value="背景執行")
+
+        ttk.Label(window_row, text="執行模式").pack(side=tk.LEFT, padx=(0, 5))
+
+        self.execution_mode_combo = ttk.Combobox(
+            window_row,
+            textvariable=self.execution_mode_var,
+            values=list(self.execution_mode_options),
+            state="readonly",
+            width=10,
+        )
+
+        self.execution_mode_combo.pack(side=tk.LEFT, padx=(0, 12))
+
+        self.execution_mode_combo.bind(
+            "<<ComboboxSelected>>",
+            self.on_execution_mode_change,
+        )
+
+        self.window_label = ttk.Label(window_row, text="目標視窗")
+
+        self.window_label.pack(side=tk.LEFT, padx=(0, 5))
 
         self.window_var = tk.StringVar()
 

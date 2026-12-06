@@ -48,6 +48,10 @@ class MacroSettingsMixin:
 
         self.interval_var.set(str(int(interval) if interval.is_integer() else interval))
 
+        self.current_data["execution_mode"] = (
+            self.execution_mode_options[self.execution_mode_var.get()]
+        )
+
         self.current_data["window_title"] = self.window_var.get()
 
         self.current_data["repeat"] = {
@@ -68,3 +72,17 @@ class MacroSettingsMixin:
         self.manager.save(self.current_path, self.current_data)
 
         self.saved_var.set("已自動儲存")
+
+    def on_execution_mode_change(self, event=None):
+        self.update_execution_mode_state()
+        self.save_settings()
+
+    def update_execution_mode_state(self):
+        self.window_label.pack_forget()
+        self.window_combo.pack_forget()
+
+        if self.execution_mode_var.get() == "背景執行":
+            self.window_label.pack(side=tk.LEFT, padx=(0, 5))
+            self.window_combo.pack(
+                side=tk.LEFT, fill=tk.X, expand=True
+            )

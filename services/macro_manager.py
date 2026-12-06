@@ -110,6 +110,7 @@ class MacroManager:
             "enabled": False,
             "hotkey": "",
             "window_title": "",
+            "execution_mode": "background",
             "repeat": {
                 "mode": "once",
                 "interval": 30

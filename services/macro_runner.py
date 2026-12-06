@@ -5,6 +5,7 @@ from pathlib import Path
 from core.window_manager import find_window, is_window
 from core.frida_bg import FridaManager
 from core.bg_input import BackgroundInput
+from core.foreground_input import ForegroundInput
 
 
 class MacroRunner:
@@ -13,6 +14,7 @@ class MacroRunner:
 
         self.frida = FridaManager()
         self.bg_input = BackgroundInput(self.frida)
+        self.foreground_input = ForegroundInput()
 
         self.lock = threading.RLock()
         self.tasks = {}
@@ -71,13 +73,25 @@ class MacroRunner:
         name = macro["name"]
 
         try:
-            window = find_window(macro.get("window_title", ""))
+            execution_mode = macro.get("execution_mode", "background")
 
-            if window is None:
-                raise RuntimeError("找不到唯一的目標視窗")
+            if execution_mode == "background":
+                window = find_window(macro.get("window_title", ""))
 
-            hwnd = window["hwnd"]
-            pid = window["pid"]
+                if window is None:
+                    raise RuntimeError("找不到唯一的目標視窗")
+
+                hwnd = window["hwnd"]
+                pid = window["pid"]
+                input_handler = self.bg_input
+
+            elif execution_mode == "foreground":
+                hwnd = None
+                pid = None
+                input_handler = self.foreground_input
+
+            else:
+                raise ValueError("無效的執行模式")
 
             commands = macro.get("commands", [])
             repeat = macro.get("repeat", {})
@@ -110,7 +124,7 @@ class MacroRunner:
                         if stop_event.is_set():
                             break
 
-                        if not is_window(hwnd):
+                        if execution_mode == "background" and not is_window(hwnd):
                             raise RuntimeError("目標視窗已關閉")
 
                         command = commands[index]
@@ -127,11 +141,19 @@ class MacroRunner:
                                     if stop_event.is_set():
                                         break
 
-                                    if not is_window(hwnd):
+                                    if (
+                                        execution_mode == "background"
+                                        and not is_window(hwnd)
+                                    ):
                                         raise RuntimeError("目標視窗已關閉")
 
                                     self._execute_command(
-                                        hwnd, pid, ranged_command, stop_event
+                                        input_handler,
+                                        execution_mode,
+                                        hwnd,
+                                        pid,
+                                        ranged_command,
+                                        stop_event,
                                     )
 
                                 if stop_event.is_set():
@@ -140,7 +162,14 @@ class MacroRunner:
                             index = end
 
                         else:
-                            self._execute_command(hwnd, pid, command, stop_event)
+                            self._execute_command(
+                                input_handler,
+                                execution_mode,
+                                hwnd,
+                                pid,
+                                command,
+                                stop_event,
+                            )
                             index += 1
 
                     if stop_event.is_set():
@@ -176,22 +205,34 @@ class MacroRunner:
 
         return value
 
-    def _execute_command(self, hwnd, pid, command, stop_event):
+    def _execute_command(
+        self, input_handler, execution_mode, hwnd, pid, command, stop_event
+    ):
         command_type = command["type"]
 
         if command_type == "key":
-            self.bg_input.send_key(
-                hwnd,
-                pid,
-                command["key"],
-                self._duration(command.get("hold_ms", 120)),
-                stop_event,
-            )
+            if execution_mode == "background":
+                input_handler.send_key(
+                    hwnd,
+                    pid,
+                    command["key"],
+                    self._duration(command.get("hold_ms", 120)),
+                    stop_event,
+                )
+            else:
+                input_handler.send_key(
+                    command["key"],
+                    self._duration(command.get("hold_ms", 120)),
+                    stop_event,
+                )
 
         elif command_type == "click":
-            self.bg_input.click(
-                hwnd, pid, int(command["x"]), int(command["y"]), stop_event
-            )
+            if execution_mode == "background":
+                input_handler.click(
+                    hwnd, pid, int(command["x"]), int(command["y"]), stop_event
+                )
+            else:
+                input_handler.click(int(command["x"]), int(command["y"]), stop_event)
 
         elif command_type == "wait":
             stop_event.wait(self._duration(command["seconds"]))
