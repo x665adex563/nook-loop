@@ -13,7 +13,7 @@ class CommandActionsMixin:
             return
 
         defaults = {
-            "鍵盤輸入": {
+            "鍵盤": {
                 "type": "key",
                 "key": "",
                 "action": "tap",
