@@ -322,7 +322,7 @@ class App(
         self.interval_entry = ttk.Entry(
             mode_row,
             textvariable=self.interval_var,
-            width=6,
+            width=4,
             justify="center",
             state="disabled",
         )

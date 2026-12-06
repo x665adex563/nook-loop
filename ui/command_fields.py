@@ -52,7 +52,7 @@ class CommandFieldsMixin:
 
         entry = self.create_key_capture(parent, command.get("key", ""), save_key)
 
-        entry.configure(width=7, style="Command.TEntry")
+        entry.configure(width=4, style="Command.TEntry")
 
         entry.pack(side=tk.LEFT, padx=5)
 
@@ -149,7 +149,7 @@ class CommandFieldsMixin:
         return entry
 
     def create_number_field(
-        self, parent, command, key, label, unit="", integer=False, scale=1, width=6
+        self, parent, command, key, label, unit="", integer=False, scale=1, width=4
     ):
         if label:
             ttk.Label(parent, text=label).pack(side=tk.LEFT)

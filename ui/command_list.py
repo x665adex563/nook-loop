@@ -211,10 +211,10 @@ class CommandListMixin:
 
             if action != "up":
                 x_var = self.create_number_field(
-                    fields, command, "x", "X", integer=True, width=5
+                    fields, command, "x", "X", integer=True
                 )
                 y_var = self.create_number_field(
-                    fields, command, "y", "Y", integer=True, width=5
+                    fields, command, "y", "Y", integer=True
                 )
 
                 capture_button = ttk.Button(
