@@ -255,9 +255,7 @@ class App(
 
         self.execution_mode_var = tk.StringVar(value="背景執行")
 
-        ttk.Label(window_row, text="執行模式").pack(
-            side=tk.LEFT, padx=(0, 5)
-        )
+        ttk.Label(window_row, text="執行模式").pack(side=tk.LEFT, padx=(0, 5))
 
         self.execution_mode_combo = ttk.Combobox(
             window_row,
@@ -274,9 +272,7 @@ class App(
             self.on_execution_mode_change,
         )
 
-        self.window_label = ttk.Label(
-            window_row, text="目標視窗"
-        )
+        self.window_label = ttk.Label(window_row, text="目標視窗")
 
         self.window_label.pack(side=tk.LEFT, padx=(0, 5))
 
