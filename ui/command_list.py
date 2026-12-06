@@ -191,10 +191,10 @@ class CommandListMixin:
         fields.grid(row=0, column=0, sticky="w")
 
         if command["type"] == "key":
-            self.create_key_field(fields, command)
             self.create_action_field(fields, command)
+            self.create_key_field(fields, command)
 
-            if command.get("action", "tap") == "tap":
+            if command.get("action", "tap") in ("tap"):
                 self.create_number_field(fields, command, "duration", "", "秒")
 
         elif command["type"] in ("mouse", "click", "move"):

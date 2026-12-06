@@ -246,6 +246,8 @@ class MacroRunner:
                     input_handler, execution_mode, hwnd, pid, command["key"]
                 )
 
+                stop_event.wait(duration)
+
             elif action == "up":
                 self._release_key(
                     input_handler, execution_mode, hwnd, pid, command["key"]

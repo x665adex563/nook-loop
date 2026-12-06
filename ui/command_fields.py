@@ -205,8 +205,10 @@ class CommandFieldsMixin:
             "按下彈起": "tap",
             "按下": "down",
             "彈起": "up",
-            "移動": "move",
         }
+
+        if command["type"] in ("mouse", "click", "move"):
+            options["移動"] = "move"
 
         reverse_options = {value: label for label, value in options.items()}
 
