@@ -13,9 +13,21 @@ class CommandActionsMixin:
             return
 
         defaults = {
-            "鍵盤輸入": {"type": "key", "key": "", "hold_ms": 120},
-            "滑鼠點擊": {"type": "click", "x": 0, "y": 0},
+            "鍵盤輸入": {
+                "type": "key",
+                "key": "",
+                "action": "tap",
+                "duration": 0,
+            },
+            "滑鼠點擊": {
+                "type": "click",
+                "x": 0,
+                "y": 0,
+                "action": "tap",
+                "duration": 0,
+            },
             "等待": {"type": "wait", "seconds": 1},
+            "滑鼠移動": {"type": "move", "x": 0, "y": 0},
             "範圍重複執行": {"type": "repeat_range", "count": 5},
         }
 

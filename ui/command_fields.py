@@ -199,3 +199,38 @@ class CommandFieldsMixin:
         entry.bind("<Return>", restore_value)
 
         return variable
+
+    def create_action_field(self, parent, command):
+        options = {
+            "按下彈起": "tap",
+            "按下": "down",
+            "彈起": "up",
+        }
+
+        reverse_options = {value: label for label, value in options.items()}
+
+        variable = tk.StringVar(
+            value=reverse_options.get(command.get("action", "tap"), "按下彈起")
+        )
+
+        combo = ttk.Combobox(
+            parent,
+            textvariable=variable,
+            values=list(options),
+            state="readonly",
+            width=8,
+        )
+        combo.pack(side=tk.LEFT, padx=3)
+
+        def update_action(event=None):
+            if self.runner.is_running():
+                return
+
+            command["action"] = options[variable.get()]
+            self.save_current()
+
+            self.refresh_commands()
+
+        combo.bind("<<ComboboxSelected>>", update_action)
+
+        return variable

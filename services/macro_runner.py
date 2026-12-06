@@ -211,34 +211,110 @@ class MacroRunner:
         command_type = command["type"]
 
         if command_type == "key":
-            if execution_mode == "background":
-                input_handler.send_key(
-                    hwnd,
-                    pid,
-                    command["key"],
-                    self._duration(command.get("hold_ms", 120)),
-                    stop_event,
-                )
+            action = command.get("action")
+
+            if action is None:
+                # 舊版巨集相容
+                action = "tap"
+                duration = self._duration(command.get("hold_ms", 120)) / 1000
             else:
-                input_handler.send_key(
-                    command["key"],
-                    self._duration(command.get("hold_ms", 120)),
-                    stop_event,
+                duration = self._duration(command.get("duration", 0))
+
+            if action == "tap":
+                self._press_key(
+                    input_handler, execution_mode, hwnd, pid, command["key"]
                 )
 
-        elif command_type == "click":
-            if execution_mode == "background":
-                input_handler.click(
-                    hwnd, pid, int(command["x"]), int(command["y"]), stop_event
+                try:
+                    stop_event.wait(duration)
+                finally:
+                    self._release_key(
+                        input_handler, execution_mode, hwnd, pid, command["key"]
+                    )
+
+            elif action == "down":
+                self._press_key(
+                    input_handler, execution_mode, hwnd, pid, command["key"]
                 )
+
+            elif action == "up":
+                self._release_key(
+                    input_handler, execution_mode, hwnd, pid, command["key"]
+                )
+
             else:
-                input_handler.click(int(command["x"]), int(command["y"]), stop_event)
+                raise ValueError(f"未知的鍵盤操作：{action}")
+
+        elif command_type == "click":
+            action = command.get("action")
+
+            if action is None:
+                # 舊版巨集相容
+                action = "tap"
+                duration = 0.05
+            else:
+                duration = self._duration(command.get("duration", 0))
+
+            x = int(command["x"])
+            y = int(command["y"])
+
+            if action == "tap":
+                self._press_mouse(input_handler, execution_mode, hwnd, pid, x, y)
+
+                try:
+                    stop_event.wait(duration)
+                finally:
+                    self._release_mouse(input_handler, execution_mode, hwnd, pid, x, y)
+
+            elif action == "down":
+                self._press_mouse(input_handler, execution_mode, hwnd, pid, x, y)
+
+            elif action == "up":
+                stop_event.wait(0.01)
+
+                self._release_mouse(input_handler, execution_mode, hwnd, pid, x, y)
+
+            else:
+                raise ValueError(f"未知的滑鼠操作：{action}")
+
+        elif command_type == "move":
+            x = int(command["x"])
+            y = int(command["y"])
+
+            if execution_mode == "background":
+                input_handler.move_mouse(hwnd, pid, x, y)
+            else:
+                input_handler.move_mouse(x, y)
 
         elif command_type == "wait":
             stop_event.wait(self._duration(command["seconds"]))
 
         else:
             raise ValueError(f"未知的指令類型：{command_type}")
+
+    def _press_key(self, handler, mode, hwnd, pid, key):
+        if mode == "background":
+            handler.press_key(hwnd, pid, key)
+        else:
+            handler.press_key(key)
+
+    def _release_key(self, handler, mode, hwnd, pid, key):
+        if mode == "background":
+            handler.release_key(hwnd, pid, key)
+        else:
+            handler.release_key(key)
+
+    def _press_mouse(self, handler, mode, hwnd, pid, x, y):
+        if mode == "background":
+            handler.press_mouse(hwnd, pid, x, y)
+        else:
+            handler.press_mouse(x, y)
+
+    def _release_mouse(self, handler, mode, hwnd, pid, x, y):
+        if mode == "background":
+            handler.release_mouse(hwnd, pid, x, y)
+        else:
+            handler.release_mouse(x, y)
 
     def stop_macro(self, path):
         path = Path(path).resolve()
