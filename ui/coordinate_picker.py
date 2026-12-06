@@ -43,7 +43,9 @@ SWP_SHOWWINDOW = 0x0040
 
 
 def pick_coordinate(parent, hwnd, callback):
-    user32.ShowWindow(hwnd, SW_RESTORE)
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+
     user32.SetForegroundWindow(hwnd)
 
     def restore():

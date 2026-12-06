@@ -52,7 +52,7 @@ class CommandFieldsMixin:
 
         entry = self.create_key_capture(parent, command.get("key", ""), save_key)
 
-        entry.configure(width=7, style="Command.TEntry")
+        entry.configure(width=4, style="Command.TEntry")
 
         entry.pack(side=tk.LEFT, padx=5)
 
@@ -149,7 +149,7 @@ class CommandFieldsMixin:
         return entry
 
     def create_number_field(
-        self, parent, command, key, label, unit="", integer=False, scale=1
+        self, parent, command, key, label, unit="", integer=False, scale=1, width=4
     ):
         if label:
             ttk.Label(parent, text=label).pack(side=tk.LEFT)
@@ -163,7 +163,7 @@ class CommandFieldsMixin:
         entry = ttk.Entry(
             parent,
             textvariable=variable,
-            width=6,
+            width=width,
             style="Command.TEntry",
             justify="center",
         )
@@ -197,5 +197,42 @@ class CommandFieldsMixin:
 
         entry.bind("<FocusOut>", restore_value)
         entry.bind("<Return>", restore_value)
+
+        return variable
+
+    def create_action_field(self, parent, command, default_action="tap"):
+        options = {
+            "按下彈起": "tap",
+            "按下": "down",
+            "彈起": "up",
+        }
+
+        if command["type"] in ("mouse", "click", "move"):
+            options["移動"] = "move"
+
+        reverse_options = {value: label for label, value in options.items()}
+
+        variable = tk.StringVar(
+            value=reverse_options.get(command.get("action", default_action), "按下彈起")
+        )
+
+        combo = ttk.Combobox(
+            parent,
+            textvariable=variable,
+            values=list(options),
+            state="readonly",
+            width=8,
+        )
+        combo.pack(side=tk.LEFT, padx=3)
+
+        def update_action(event=None):
+            if self.runner.is_running():
+                return
+
+            command["action"] = options[variable.get()]
+            self.save_current()
+            self.refresh_commands()
+
+        combo.bind("<<ComboboxSelected>>", update_action)
 
         return variable

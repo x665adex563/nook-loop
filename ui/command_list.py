@@ -162,7 +162,9 @@ class CommandListMixin:
 
         labels = {
             "key": "鍵盤輸入",
-            "click": "滑鼠點擊",
+            "mouse": "滑鼠",
+            "click": "滑鼠",
+            "move": "滑鼠",
             "wait": "等待",
             "repeat_range": "範圍重複執行",
         }
@@ -189,18 +191,57 @@ class CommandListMixin:
         fields.grid(row=0, column=0, sticky="w")
 
         if command["type"] == "key":
+            self.create_action_field(fields, command)
             self.create_key_field(fields, command)
-            self.create_number_field(fields, command, "hold_ms", "", "ms")
-        elif command["type"] == "click":
-            x_var = self.create_number_field(fields, command, "x", "X", integer=True)
-            y_var = self.create_number_field(fields, command, "y", "Y", integer=True)
-            ttk.Button(
-                fields,
-                text="擷取位置",
-                command=lambda: self.capture_position(command, x_var, y_var),
-            ).pack(side=tk.LEFT, padx=3)
+
+            if command.get("action", "tap") == "tap":
+                self.create_number_field(
+                    fields, command, "duration", "", "毫秒", scale=1000
+                )
+
+        elif command["type"] in ("mouse", "click", "move"):
+            default_action = {
+                "click": "tap",
+                "move": "move",
+            }.get(command["type"], "tap")
+
+            action = command.get("action", default_action)
+
+            self.create_action_field(fields, command, default_action)
+
+            if action != "up":
+                x_var = self.create_number_field(
+                    fields, command, "x", "X", integer=True
+                )
+                y_var = self.create_number_field(
+                    fields, command, "y", "Y", integer=True
+                )
+
+                capture_button = ttk.Button(
+                    fields,
+                    text="⊙",
+                    width=3,
+                    command=lambda: self.capture_position(command, x_var, y_var),
+                )
+                capture_button.pack(side=tk.LEFT, padx=3)
+
+                self.add_tooltip(capture_button, "擷取位置")
+
+            if action == "tap":
+                default_duration = (
+                    0.05
+                    if command["type"] == "click" and "action" not in command
+                    else 0
+                )
+                command.setdefault("duration", default_duration)
+
+                self.create_number_field(
+                    fields, command, "duration", "", "毫秒", scale=1000
+                )
+
         elif command["type"] == "wait":
-            self.create_number_field(fields, command, "seconds", "", "ms", scale=1000)
+            self.create_number_field(fields, command, "seconds", "", "毫秒", scale=1000)
+
         elif command["type"] == "repeat_range":
             self.create_number_field(fields, command, "count", "重複", integer=True)
             ttk.Label(fields, text="次").pack(side=tk.LEFT)

@@ -3,7 +3,6 @@ import threading
 from pynput.keyboard import Controller as KeyboardController, Key
 from pynput.mouse import Button, Controller as MouseController
 
-
 KEY_MAP = {
     "BACKSPACE": Key.backspace,
     "TAB": Key.tab,
@@ -21,10 +20,7 @@ KEY_MAP = {
     "DELETE": Key.delete,
 }
 
-KEY_MAP.update({
-    f"F{i}": getattr(Key, f"f{i}")
-    for i in range(1, 13)
-})
+KEY_MAP.update({f"F{i}": getattr(Key, f"f{i}") for i in range(1, 13)})
 
 
 def resolve_key(key):
@@ -33,19 +29,14 @@ def resolve_key(key):
     if key in KEY_MAP:
         return KEY_MAP[key]
 
-    if len(key) == 1 and key in (
-        "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-    ):
+    if len(key) == 1 and key in ("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"):
         return key.lower()
 
     raise ValueError(f"不支援的按鍵：{key}")
 
 
 def resolve_keys(key):
-    return list(dict.fromkeys(
-        resolve_key(part)
-        for part in key.split("+")
-    ))
+    return list(dict.fromkeys(resolve_key(part) for part in key.split("+")))
 
 
 class ForegroundInput:
@@ -53,47 +44,58 @@ class ForegroundInput:
         self.keyboard = KeyboardController()
         self.mouse = MouseController()
         self.lock = threading.Lock()
+        self.pressed_keys = set()
+        self.pressed_mouse = None
 
-    def send_key(self, key, hold_ms=120, stop_event=None):
-        if stop_event is None:
-            stop_event = threading.Event()
-
-        keys = resolve_keys(key)
-
+    def press_key(self, key):
         with self.lock:
-            pressed = []
+            for key in resolve_keys(key):
+                self.keyboard.press(key)
+                self.pressed_keys.add(key)
 
-            try:
-                for key in keys:
-                    if stop_event.is_set():
-                        return
-
-                    self.keyboard.press(key)
-                    pressed.append(key)
-
-                stop_event.wait(hold_ms / 1000)
-
-            finally:
-                for key in reversed(pressed):
-                    self.keyboard.release(key)
-
-    def click(self, x, y, stop_event=None):
-        if stop_event is None:
-            stop_event = threading.Event()
-
+    def release_key(self, key):
         with self.lock:
-            if stop_event.is_set():
-                return
+            for key in reversed(resolve_keys(key)):
+                self.keyboard.release(key)
+                self.pressed_keys.discard(key)
 
+    def press_mouse(self, x, y):
+        with self.lock:
+            self.mouse.position = (int(x), int(y))
+            self.mouse.press(Button.left)
+            self.pressed_mouse = (int(x), int(y))
+
+    def release_mouse(self, x, y):
+        with self.lock:
+            self.mouse.position = (int(x), int(y))
+            self.mouse.release(Button.left)
+            self.pressed_mouse = None
+
+    def move_mouse(self, x, y):
+        with self.lock:
             self.mouse.position = (int(x), int(y))
 
-            if stop_event.wait(0.02):
-                return
+            if self.pressed_mouse is not None:
+                self.pressed_mouse = (int(x), int(y))
 
-            self.mouse.press(Button.left)
+    def release_all(self):
+        errors = []
 
-            try:
-                stop_event.wait(0.05)
+        with self.lock:
+            for key in list(self.pressed_keys):
+                try:
+                    self.keyboard.release(key)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_keys.discard(key)
 
-            finally:
-                self.mouse.release(Button.left)
+            if self.pressed_mouse is not None:
+                try:
+                    self.mouse.release(Button.left)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_mouse = None
+
+        return errors

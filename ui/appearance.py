@@ -155,6 +155,9 @@ class AppearanceMixin:
 
         self.apply_theme()
 
+        if self.current_data:
+            self.refresh_commands()
+
         self.config["theme"] = self.theme
         self.manager.save_config(self.config)
 
@@ -288,7 +291,6 @@ class AppearanceMixin:
             lightcolor=self.colors["separator"],
             darkcolor=self.colors["separator"],
         )
-
 
     def create_add_icon(self, folder=False, size=18):
         image = Image.new("RGBA", (48, 48))
