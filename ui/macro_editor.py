@@ -19,6 +19,8 @@ class MacroEditorMixin:
         self.selected_path = None
 
         self.title_var.set("")
+        self.execution_mode_var.set("背景執行")
+        self.update_execution_mode_state()
         self.window_var.set("")
         self.mode_var.set("僅執行一次")
         self.interval_var.set("30")
@@ -43,6 +45,16 @@ class MacroEditorMixin:
             self.title_var.set(data["name"])
 
             self.window_var.set(data.get("window_title", ""))
+
+            execution_mode = data.get("execution_mode", "background")
+
+            self.execution_mode_var.set(
+                "前景執行"
+                if execution_mode == "foreground"
+                else "背景執行"
+            )
+
+            self.update_execution_mode_state()
 
             mode = repeat.get("mode", "once")
 
