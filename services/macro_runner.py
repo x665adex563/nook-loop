@@ -63,7 +63,20 @@ class MacroRunner:
 
                 if not self.tasks:
                     try:
-                        for error in self.frida.detach_all():
+                        for input_handler in (
+                            self.bg_input,
+                            self.foreground_input,
+                        ):
+                            try:
+                                for error in input_handler.release_all():
+                                    self.log(f"按鍵釋放失敗：{error}")
+                            except Exception as error:
+                                self.log(f"按鍵釋放失敗：{error}")
+
+                        try:
+                            for error in self.frida.detach_all():
+                                self.log(f"資源釋放失敗：{error}")
+                        except Exception as error:
                             self.log(f"資源釋放失敗：{error}")
 
                     finally:

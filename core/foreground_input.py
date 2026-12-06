@@ -44,27 +44,58 @@ class ForegroundInput:
         self.keyboard = KeyboardController()
         self.mouse = MouseController()
         self.lock = threading.Lock()
+        self.pressed_keys = set()
+        self.pressed_mouse = None
 
     def press_key(self, key):
         with self.lock:
             for key in resolve_keys(key):
                 self.keyboard.press(key)
+                self.pressed_keys.add(key)
 
     def release_key(self, key):
         with self.lock:
             for key in reversed(resolve_keys(key)):
                 self.keyboard.release(key)
+                self.pressed_keys.discard(key)
 
     def press_mouse(self, x, y):
         with self.lock:
             self.mouse.position = (int(x), int(y))
             self.mouse.press(Button.left)
+            self.pressed_mouse = (int(x), int(y))
 
     def release_mouse(self, x, y):
         with self.lock:
             self.mouse.position = (int(x), int(y))
             self.mouse.release(Button.left)
+            self.pressed_mouse = None
 
     def move_mouse(self, x, y):
         with self.lock:
             self.mouse.position = (int(x), int(y))
+
+            if self.pressed_mouse is not None:
+                self.pressed_mouse = (int(x), int(y))
+
+    def release_all(self):
+        errors = []
+
+        with self.lock:
+            for key in list(self.pressed_keys):
+                try:
+                    self.keyboard.release(key)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_keys.discard(key)
+
+            if self.pressed_mouse is not None:
+                try:
+                    self.mouse.release(Button.left)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_mouse = None
+
+        return errors

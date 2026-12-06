@@ -73,6 +73,8 @@ class BackgroundInput:
     def __init__(self, frida_manager):
         self.frida = frida_manager
         self.lock = threading.Lock()
+        self.pressed_keys = set()
+        self.pressed_mouse = {}
 
     def press_key(self, hwnd, pid, key):
         with self.lock:
@@ -92,6 +94,7 @@ class BackgroundInput:
                     down_param |= 1 << 24
 
                 self.frida.set_key(pid, hwnd, vk, True)
+                self.pressed_keys.add((hwnd, pid, vk))
 
                 post_message(hwnd, WM_KEYDOWN, vk, down_param)
 
@@ -115,7 +118,10 @@ class BackgroundInput:
                 try:
                     self.frida.set_key(pid, hwnd, vk, False)
                 finally:
-                    post_message(hwnd, WM_KEYUP, vk, up_param)
+                    try:
+                        post_message(hwnd, WM_KEYUP, vk, up_param)
+                    finally:
+                        self.pressed_keys.discard((hwnd, pid, vk))
 
     def _set_cursor(self, hwnd, pid, x, y):
         point = wintypes.POINT(int(x), int(y))
@@ -134,6 +140,9 @@ class BackgroundInput:
 
             lparam = self._set_cursor(hwnd, pid, x, y)
 
+            if (hwnd, pid) in self.pressed_mouse:
+                self.pressed_mouse[(hwnd, pid)] = (x, y)
+
             post_message(hwnd, WM_MOUSEMOVE, 0, lparam)
 
     def press_mouse(self, hwnd, pid, x, y):
@@ -144,6 +153,8 @@ class BackgroundInput:
             lparam = self._set_cursor(hwnd, pid, x, y)
 
             post_message(hwnd, WM_LBUTTONDOWN, 1, lparam)
+            self.pressed_mouse[(hwnd, pid)] = (x, y)
+
             post_message(hwnd, WM_MOUSEMOVE, 1, lparam)
 
     def release_mouse(self, hwnd, pid, x, y):
@@ -154,6 +165,48 @@ class BackgroundInput:
             lparam = self._set_cursor(hwnd, pid, x, y)
 
             post_message(hwnd, WM_LBUTTONUP, 0, lparam)
+
+            self.pressed_mouse.pop((hwnd, pid), None)
+
+    def release_all(self):
+        errors = []
+
+        with self.lock:
+            for hwnd, pid, vk in list(self.pressed_keys):
+                if not is_window(hwnd):
+                    self.pressed_keys.discard((hwnd, pid, vk))
+                    continue
+
+                scan = user32.MapVirtualKeyW(vk, 0)
+                down_param = (scan << 16) | 1
+
+                if vk in (0x25, 0x26, 0x27, 0x28, 0x2E):
+                    down_param |= 1 << 24
+
+                up_param = down_param | (1 << 30) | (1 << 31)
+
+                try:
+                    self.frida.set_key(pid, hwnd, vk, False)
+                    post_message(hwnd, WM_KEYUP, vk, up_param)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_keys.discard((hwnd, pid, vk))
+
+            for (hwnd, pid), (x, y) in list(self.pressed_mouse.items()):
+                if not is_window(hwnd):
+                    self.pressed_mouse.pop((hwnd, pid), None)
+                    continue
+
+                try:
+                    lparam = self._set_cursor(hwnd, pid, x, y)
+                    post_message(hwnd, WM_LBUTTONUP, 0, lparam)
+                except Exception as error:
+                    errors.append(error)
+                else:
+                    self.pressed_mouse.pop((hwnd, pid), None)
+
+        return errors
 
     # 舊介面相容，後續由 MacroRunner 改用新介面
     def send_key(self, hwnd, pid, key, hold_ms=120, stop_event=None):
