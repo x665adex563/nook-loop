@@ -351,7 +351,7 @@ class App(
         self.kind_combo = ttk.Combobox(
             command_header,
             textvariable=self.kind_var,
-            values=("鍵盤輸入", "滑鼠點擊", "等待", "滑鼠移動", "範圍重複執行"),
+            values=("鍵盤輸入", "滑鼠", "等待", "範圍重複執行"),
             state="readonly",
             width=10,
         )

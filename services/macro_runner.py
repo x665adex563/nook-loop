@@ -93,6 +93,7 @@ class MacroRunner:
             else:
                 raise ValueError("無效的執行模式")
 
+            mouse_position = {"x": None, "y": None}
             commands = macro.get("commands", [])
             repeat = macro.get("repeat", {})
             mode = repeat.get("mode", "once")
@@ -154,6 +155,7 @@ class MacroRunner:
                                         pid,
                                         ranged_command,
                                         stop_event,
+                                        mouse_position,
                                     )
 
                                 if stop_event.is_set():
@@ -161,16 +163,16 @@ class MacroRunner:
 
                             index = end
 
-                        else:
-                            self._execute_command(
-                                input_handler,
-                                execution_mode,
-                                hwnd,
-                                pid,
-                                command,
-                                stop_event,
-                            )
-                            index += 1
+                        self._execute_command(
+                            input_handler,
+                            execution_mode,
+                            hwnd,
+                            pid,
+                            command,
+                            stop_event,
+                            mouse_position,
+                        )
+                        index += 1
 
                     if stop_event.is_set():
                         break
@@ -206,7 +208,14 @@ class MacroRunner:
         return value
 
     def _execute_command(
-        self, input_handler, execution_mode, hwnd, pid, command, stop_event
+        self,
+        input_handler,
+        execution_mode,
+        hwnd,
+        pid,
+        command,
+        stop_event,
+        mouse_position,
     ):
         command_type = command["type"]
 
@@ -245,18 +254,34 @@ class MacroRunner:
             else:
                 raise ValueError(f"未知的鍵盤操作：{action}")
 
-        elif command_type == "click":
-            action = command.get("action")
+        elif command_type in ("mouse", "click", "move"):
+            if command_type == "move":
+                action = "move"
+                duration = 0
 
-            if action is None:
+            elif command_type == "click" and "action" not in command:
                 # 舊版巨集相容
                 action = "tap"
                 duration = 0.05
+
             else:
+                action = command.get("action", "tap")
                 duration = self._duration(command.get("duration", 0))
 
-            x = int(command["x"])
-            y = int(command["y"])
+            if action == "up" and command_type == "mouse":
+                x = mouse_position["x"]
+                y = mouse_position["y"]
+
+                if x is None or y is None:
+                    raise ValueError("滑鼠彈起前沒有可用的滑鼠座標")
+
+            else:
+                x = int(command["x"])
+                y = int(command["y"])
+
+            if action != "up":
+                mouse_position["x"] = x
+                mouse_position["y"] = y
 
             if action == "tap":
                 self._press_mouse(input_handler, execution_mode, hwnd, pid, x, y)
@@ -274,17 +299,14 @@ class MacroRunner:
 
                 self._release_mouse(input_handler, execution_mode, hwnd, pid, x, y)
 
+            elif action == "move":
+                if execution_mode == "background":
+                    input_handler.move_mouse(hwnd, pid, x, y)
+                else:
+                    input_handler.move_mouse(x, y)
+
             else:
                 raise ValueError(f"未知的滑鼠操作：{action}")
-
-        elif command_type == "move":
-            x = int(command["x"])
-            y = int(command["y"])
-
-            if execution_mode == "background":
-                input_handler.move_mouse(hwnd, pid, x, y)
-            else:
-                input_handler.move_mouse(x, y)
 
         elif command_type == "wait":
             stop_event.wait(self._duration(command["seconds"]))
