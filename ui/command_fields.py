@@ -149,7 +149,7 @@ class CommandFieldsMixin:
         return entry
 
     def create_number_field(
-        self, parent, command, key, label, unit="", integer=False, scale=1
+        self, parent, command, key, label, unit="", integer=False, scale=1, width=6
     ):
         if label:
             ttk.Label(parent, text=label).pack(side=tk.LEFT)
@@ -163,7 +163,7 @@ class CommandFieldsMixin:
         entry = ttk.Entry(
             parent,
             textvariable=variable,
-            width=6,
+            width=width,
             style="Command.TEntry",
             justify="center",
         )

@@ -194,8 +194,10 @@ class CommandListMixin:
             self.create_action_field(fields, command)
             self.create_key_field(fields, command)
 
-            if command.get("action", "tap") in ("tap"):
-                self.create_number_field(fields, command, "duration", "", "秒")
+            if command.get("action", "tap") == "tap":
+                self.create_number_field(
+                    fields, command, "duration", "", "毫秒", scale=1000
+                )
 
         elif command["type"] in ("mouse", "click", "move"):
             default_action = {
@@ -209,17 +211,21 @@ class CommandListMixin:
 
             if action != "up":
                 x_var = self.create_number_field(
-                    fields, command, "x", "X", integer=True
+                    fields, command, "x", "X", integer=True, width=5
                 )
                 y_var = self.create_number_field(
-                    fields, command, "y", "Y", integer=True
+                    fields, command, "y", "Y", integer=True, width=5
                 )
 
-                ttk.Button(
+                capture_button = ttk.Button(
                     fields,
-                    text="擷取位置",
+                    text="⊙",
+                    width=3,
                     command=lambda: self.capture_position(command, x_var, y_var),
-                ).pack(side=tk.LEFT, padx=3)
+                )
+                capture_button.pack(side=tk.LEFT, padx=3)
+
+                self.add_tooltip(capture_button, "擷取位置")
 
             if action == "tap":
                 default_duration = (
@@ -229,10 +235,12 @@ class CommandListMixin:
                 )
                 command.setdefault("duration", default_duration)
 
-                self.create_number_field(fields, command, "duration", "", "秒")
+                self.create_number_field(
+                    fields, command, "duration", "", "毫秒", scale=1000
+                )
 
         elif command["type"] == "wait":
-            self.create_number_field(fields, command, "seconds", "", "ms", scale=1000)
+            self.create_number_field(fields, command, "seconds", "", "毫秒", scale=1000)
 
         elif command["type"] == "repeat_range":
             self.create_number_field(fields, command, "count", "重複", integer=True)
