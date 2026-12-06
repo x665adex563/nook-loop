@@ -161,7 +161,7 @@ class CommandListMixin:
         handle.bind("<ButtonRelease-1>", self.finish_command_drag)
 
         labels = {
-            "key": "鍵盤輸入",
+            "key": "鍵盤",
             "mouse": "滑鼠",
             "click": "滑鼠",
             "move": "滑鼠",
