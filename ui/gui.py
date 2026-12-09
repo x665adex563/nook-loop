@@ -221,7 +221,7 @@ class App(
         self.tree.column("status", width=45, stretch=False, anchor="center")
         self.tree.column("delete", width=45, stretch=False, anchor="center")
 
-        self.tree.pack(fill=tk.BOTH, expand=True)
+        self.tree.pack(fill=tk.BOTH, expand=True, pady=(0, 0))
 
         self.tree_status_lights = {}
         self.tree_separators = {}
@@ -240,6 +240,7 @@ class App(
 
     def build_editor(self):
         self.title_var = tk.StringVar()
+        self.saved_var = tk.StringVar()
 
         title_row = ttk.Frame(self.right)
         self.title_row = title_row
@@ -352,6 +353,11 @@ class App(
 
         self.command_header = command_header
 
+        ttk.Label(
+            command_header,
+            textvariable=self.saved_var,
+        ).pack(side=tk.RIGHT, padx=5)
+
         ttk.Label(command_header, text="指令列表", style="Section.TLabel").pack(
             side=tk.LEFT, padx=(0, 8)
         )
@@ -401,13 +407,28 @@ class App(
 
         self.macro_status_light.bind("<Button-1>", self.on_macro_status_click)
 
-        command_area = ttk.Frame(self.editor_body)
-        command_area.pack(fill=tk.BOTH, expand=True, pady=5)
+        command_area = tk.Frame(
+            self.editor_body,
+            background=self.colors["border"],
+            highlightbackground=self.colors["border"],
+            highlightcolor=self.colors["border"],
+            highlightthickness=2,
+            bd=0,
+        )
 
-        self.command_canvas = tk.Canvas(command_area, highlightthickness=0)
+        command_area.pack(fill=tk.BOTH, expand=True, pady=(5, 0))
+
+        self.command_area = command_area
+
+        self.command_canvas = tk.Canvas(
+            command_area,
+            highlightthickness=0,
+        )
 
         self.command_scrollbar = ttk.Scrollbar(
-            command_area, orient=tk.VERTICAL, command=self.command_canvas.yview
+            command_area,
+            orient=tk.VERTICAL,
+            command=self.command_canvas.yview,
         )
 
         self.command_canvas.configure(yscrollcommand=self.command_scrollbar.set)
@@ -432,12 +453,6 @@ class App(
         )
 
         self.root.bind("<MouseWheel>", self.scroll_commands, add="+")
-
-        self.saved_var = tk.StringVar()
-
-        ttk.Label(self.editor_body, textvariable=self.saved_var).pack(
-            anchor="e", pady=5
-        )
 
         self.right.bind("<Button-1>", self.on_editor_blank_click)
 

@@ -124,12 +124,9 @@ class AppearanceMixin:
     def apply_theme(self):
         apply_ttk_theme(self.root, self.theme, self.light_ttk_theme)
 
+        style = ttk.Style()
+
         self.apply_font_size()
-
-        self.command_canvas.configure(
-            background=ttk.Style().lookup("TFrame", "background")
-        )
-
         self.update_colored_buttons()
         self.update_status_light_backgrounds()
         self.update_log_theme()
@@ -143,6 +140,10 @@ class AppearanceMixin:
         self.tree.tag_configure("drop_target", background=self.colors["drop_target"])
 
         self.root.after_idle(lambda: apply_titlebar_theme(self.root, self.theme))
+
+        self.command_canvas.configure(
+            background=ttk.Style().lookup("TFrame", "background")
+        )
 
         self.update_status()
 

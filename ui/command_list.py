@@ -69,7 +69,6 @@ class CommandListMixin:
 
             handle = tk.Frame(
                 self.commands,
-                background=ttk.Style().lookup("TFrame", "background"),
                 padx=0,
                 pady=0,
             )

@@ -49,9 +49,7 @@ class MacroEditorMixin:
             execution_mode = data.get("execution_mode", "background")
 
             self.execution_mode_var.set(
-                "前景執行"
-                if execution_mode == "foreground"
-                else "背景執行"
+                "前景執行" if execution_mode == "foreground" else "背景執行"
             )
 
             self.update_execution_mode_state()
