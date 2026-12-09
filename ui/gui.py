@@ -1,4 +1,8 @@
 import tkinter as tk
+import customtkinter as ctk
+import ctypes
+import time
+from ctypes import wintypes
 from tkinter import ttk, messagebox, simpledialog
 from tkinter import font as tkfont
 from pathlib import Path
@@ -27,6 +31,7 @@ from ui.macro_actions import MacroActionsMixin
 from ui.tree_drag import TreeDragMixin
 from ui.macro_editor import MacroEditorMixin
 from ui.log import LogMixin
+from core.input_recorder import InputRecorder
 
 
 class App(
@@ -85,6 +90,12 @@ class App(
         self.command_drag = None
         self.range_drag = None
         self.last_running = False
+        self.recorder = None
+        self.recording_bar = None
+        self.recording_bar_stop_button = None
+        self.recording_started_at = None
+        self.recording_timer_id = None
+        self.recording_bar_drag = None
 
         self.windows = []
 
@@ -115,7 +126,7 @@ class App(
 
     def build_toolbar(self, parent):
         toolbar = ttk.Frame(parent)
-        toolbar.pack(side=tk.LEFT)
+        toolbar.pack(side=tk.RIGHT)
 
         self.log_button = ttk.Button(
             toolbar, text="📖", width=3, command=self.toggle_log
@@ -211,7 +222,7 @@ class App(
         self.tree.column("status", width=45, stretch=False, anchor="center")
         self.tree.column("delete", width=45, stretch=False, anchor="center")
 
-        self.tree.pack(fill=tk.BOTH, expand=True)
+        self.tree.pack(fill=tk.BOTH, expand=True, pady=(0, 0))
 
         self.tree_status_lights = {}
         self.tree_separators = {}
@@ -230,6 +241,7 @@ class App(
 
     def build_editor(self):
         self.title_var = tk.StringVar()
+        self.saved_var = tk.StringVar()
 
         title_row = ttk.Frame(self.right)
         self.title_row = title_row
@@ -342,6 +354,11 @@ class App(
 
         self.command_header = command_header
 
+        ttk.Label(
+            command_header,
+            textvariable=self.saved_var,
+        ).pack(side=tk.RIGHT, padx=5)
+
         ttk.Label(command_header, text="指令列表", style="Section.TLabel").pack(
             side=tk.LEFT, padx=(0, 8)
         )
@@ -364,6 +381,17 @@ class App(
 
         self.add_command_button.pack(side=tk.LEFT)
 
+        self.record_button = self.create_colored_button(
+            command_header,
+            color="blue",
+            text="● 錄製",
+            command=self.toggle_recording,
+        )
+
+        self.record_button.pack(side=tk.LEFT, padx=(5, 0))
+
+        self.add_tooltip(self.record_button, "錄製鍵盤與滑鼠操作")
+
         self.macro_start_button = self.create_colored_button(
             command_header,
             color="green",
@@ -380,18 +408,39 @@ class App(
 
         self.macro_status_light.bind("<Button-1>", self.on_macro_status_click)
 
-        command_area = ttk.Frame(self.editor_body)
-        command_area.pack(fill=tk.BOTH, expand=True, pady=5)
+        command_area = ctk.CTkFrame(
+            self.editor_body,
+            corner_radius=8,
+            border_width=1,
+            border_color=self.colors["border"],
+            fg_color=ttk.Style().lookup("TFrame", "background"),
+            bg_color=ttk.Style().lookup("TFrame", "background"),
+        )
 
-        self.command_canvas = tk.Canvas(command_area, highlightthickness=0)
+        command_area.pack(fill=tk.BOTH, expand=True, pady=(5, 0))
+
+        self.command_area = command_area
+
+        self.command_canvas = tk.Canvas(
+            command_area,
+            highlightthickness=0,
+        )
 
         self.command_scrollbar = ttk.Scrollbar(
-            command_area, orient=tk.VERTICAL, command=self.command_canvas.yview
+            command_area,
+            orient=tk.VERTICAL,
+            command=self.command_canvas.yview,
         )
 
         self.command_canvas.configure(yscrollcommand=self.command_scrollbar.set)
 
-        self.command_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.command_canvas.pack(
+            side=tk.LEFT,
+            fill=tk.BOTH,
+            expand=True,
+            padx=8,
+            pady=8,
+        )
 
         self.commands = ttk.Frame(self.command_canvas)
 
@@ -411,12 +460,6 @@ class App(
         )
 
         self.root.bind("<MouseWheel>", self.scroll_commands, add="+")
-
-        self.saved_var = tk.StringVar()
-
-        ttk.Label(self.editor_body, textvariable=self.saved_var).pack(
-            anchor="e", pady=5
-        )
 
         self.right.bind("<Button-1>", self.on_editor_blank_click)
 
@@ -484,6 +527,204 @@ class App(
 
         self.window_combo.config(values=titles)
 
+    def show_recording_bar(self, hwnd):
+        self.recording_started_at = time.monotonic()
+
+        bar = tk.Toplevel(self.root)
+        self.recording_bar = bar
+
+        bar.overrideredirect(True)
+        bar.attributes("-topmost", True)
+        bar.configure(bg="#202124")
+
+        width = 126
+        height = 34
+        x = self.root.winfo_screenwidth() - width - 20
+
+        bar.geometry(f"{width}x{height}+{x}+20")
+
+        stop_button = tk.Button(
+            bar,
+            text="■",
+            command=self.toggle_recording,
+            bg="#d5002b",
+            fg="white",
+            activebackground="#b00020",
+            activeforeground="white",
+            relief="flat",
+            bd=0,
+            font=("Segoe UI", 11, "bold"),
+            cursor="hand2",
+            width=3,
+        )
+        stop_button.pack(side=tk.LEFT, padx=(5, 8), pady=4)
+        self.recording_bar_stop_button = stop_button
+
+        timer_label = tk.Label(
+            bar,
+            text="00:00:00",
+            bg="#202124",
+            fg="white",
+            font=("Segoe UI", 10, "bold"),
+        )
+        timer_label.pack(side=tk.LEFT, padx=(0, 8))
+
+        for widget in (bar, timer_label):
+            widget.bind("<ButtonPress-1>", self.start_recording_bar_drag)
+            widget.bind("<B1-Motion>", self.drag_recording_bar)
+
+        self.update_recording_bar()
+
+        # 將指定遊戲視窗帶到前景
+        user32 = ctypes.windll.user32
+        user32.ShowWindow(hwnd, 9)
+        user32.SetForegroundWindow(hwnd)
+
+    def update_recording_bar(self):
+        if not self.recording_bar or not self.recording_bar.winfo_exists():
+            return
+
+        elapsed = int(time.monotonic() - self.recording_started_at)
+
+        hours = elapsed // 3600
+        minutes = (elapsed % 3600) // 60
+        seconds = elapsed % 60
+
+        self.recording_bar.winfo_children()[1].config(
+            text=f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        )
+
+        self.recording_timer_id = self.root.after(
+            250,
+            self.update_recording_bar,
+        )
+
+    def start_recording_bar_drag(self, event):
+        self.recording_bar_drag = (
+            event.x_root - self.recording_bar.winfo_x(),
+            event.y_root - self.recording_bar.winfo_y(),
+        )
+
+    def drag_recording_bar(self, event):
+        if not self.recording_bar_drag:
+            return
+
+        x = event.x_root - self.recording_bar_drag[0]
+        y = event.y_root - self.recording_bar_drag[1]
+
+        self.recording_bar.geometry(f"+{x}+{y}")
+
+    def close_recording_bar(self):
+        if self.recording_timer_id is not None:
+            self.root.after_cancel(self.recording_timer_id)
+            self.recording_timer_id = None
+
+        if self.recording_bar and self.recording_bar.winfo_exists():
+            self.recording_bar.destroy()
+
+        self.recording_bar = None
+        self.recording_started_at = None
+        self.recording_bar_drag = None
+        self.recording_bar_stop_button = None
+
+    def toggle_recording(self):
+        if not self.current_data:
+            return
+
+        # 停止錄製
+        if self.recorder and self.recorder.recording:
+            commands = self.recorder.stop()
+            self.recorder = None
+
+            self.close_recording_bar()
+
+            self.current_data["commands"].extend(commands)
+
+            self.save_current()
+            self.refresh_commands()
+
+            self.record_button.config(text="● 錄製")
+
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+
+            return
+
+        # 確認背景執行目標
+        execution_mode = self.execution_mode_var.get()
+        hwnd = None
+
+        if execution_mode == "背景執行":
+            window = find_window(self.window_var.get())
+
+            if not window:
+                messagebox.showerror(
+                    "錄製失敗",
+                    "找不到唯一的目標視窗",
+                )
+                return
+
+            hwnd = window["hwnd"]
+
+        # 座標轉換
+        def coordinate_transform(x, y):
+            if execution_mode == "前景執行":
+                return x, y
+
+            point = wintypes.POINT(int(x), int(y))
+            user32 = ctypes.windll.user32
+
+            success = user32.ScreenToClient(
+                hwnd,
+                ctypes.byref(point),
+            )
+
+            if not success:
+                raise ctypes.WinError()
+
+            return point.x, point.y
+
+        # 排除錄製按鈕所在區域
+        left = self.record_button.winfo_rootx()
+        top = self.record_button.winfo_rooty()
+        right = left + self.record_button.winfo_width()
+        bottom = top + self.record_button.winfo_height()
+
+        def ignore_position(x, y):
+            if left <= x <= right and top <= y <= bottom:
+                return True
+
+            if self.recording_bar_stop_button:
+                button = self.recording_bar_stop_button
+
+                bx = button.winfo_rootx()
+                by = button.winfo_rooty()
+                br = bx + button.winfo_width()
+                bb = by + button.winfo_height()
+
+                if bx <= x <= br and by <= y <= bb:
+                    return True
+
+            return False
+
+        self.recorder = InputRecorder(
+            coordinate_transform=coordinate_transform,
+            ignore_position=ignore_position,
+        )
+
+        try:
+            self.recorder.start()
+        except Exception as error:
+            self.recorder = None
+            messagebox.showerror("錄製失敗", str(error))
+            return
+
+        self.record_button.config(text="■ 停止")
+
+        if execution_mode == "背景執行":
+            self.show_recording_bar(hwnd)
+
     def toggle_macro(self):
         if not self.current_path:
             return
@@ -535,6 +776,12 @@ class App(
 
         self.hotkey.stop()
         self.runner.stop()
+
+        if self.recorder:
+            self.recorder.stop()
+            self.recorder = None
+
+        self.close_recording_bar()
 
         def finish():
             if self.runner.is_running():
