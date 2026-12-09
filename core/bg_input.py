@@ -1,5 +1,6 @@
 import ctypes
 import threading
+import time
 from ctypes import wintypes
 
 from core.window_manager import is_window
@@ -152,10 +153,11 @@ class BackgroundInput:
 
             lparam = self._set_cursor(hwnd, pid, x, y)
 
+            post_message(hwnd, WM_ACTIVATE, WA_ACTIVE, 0)
+            time.sleep(0.02)
+
             post_message(hwnd, WM_LBUTTONDOWN, 1, lparam)
             self.pressed_mouse[(hwnd, pid)] = (x, y)
-
-            post_message(hwnd, WM_MOUSEMOVE, 1, lparam)
 
     def release_mouse(self, hwnd, pid, x, y):
         with self.lock:
@@ -165,7 +167,7 @@ class BackgroundInput:
             lparam = self._set_cursor(hwnd, pid, x, y)
 
             post_message(hwnd, WM_LBUTTONUP, 0, lparam)
-
+            time.sleep(0.01)
             self.pressed_mouse.pop((hwnd, pid), None)
 
     def release_all(self):

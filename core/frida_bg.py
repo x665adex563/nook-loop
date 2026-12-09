@@ -7,28 +7,6 @@ const pressed = new Set();
 let cursorPosition = null;
 let cursorTimer = null;
 let keyboardHwnd = null;
-let targetHwnd = null;
-let checkingForeground = false;
-
-const getForegroundWindow = new NativeFunction(
-    user32.getExportByName("GetForegroundWindow"),
-    "pointer",
-    []
-);
-
-function isTargetBackground() {
-    if (targetHwnd === null) {
-        return false;
-    }
-
-    checkingForeground = true;
-
-    try {
-        return !getForegroundWindow().equals(targetHwnd);
-    } finally {
-        checkingForeground = false;
-    }
-}
 
 for (const name of [
     "GetForegroundWindow",
@@ -37,10 +15,6 @@ for (const name of [
 ]) {
     Interceptor.attach(user32.getExportByName(name), {
         onLeave(retval) {
-            if (checkingForeground) {
-                return;
-            }
-
             if (keyboardHwnd !== null && pressed.size > 0) {
                 retval.replace(keyboardHwnd);
             } else if (cursorPosition !== null) {
@@ -84,6 +58,54 @@ Interceptor.attach(user32.getExportByName("ScreenToClient"), {
     }
 });
 
+// SetCursorPos：spoof 期間更新虛擬座標，不移動實體游標
+const setCursorPosAddress = user32.getExportByName("SetCursorPos");
+
+Interceptor.replace(
+    setCursorPosAddress,
+    new NativeCallback(function (x, y) {
+        if (cursorPosition === null) {
+            return this.original(x, y);
+        }
+
+        cursorPosition.x = x;
+        cursorPosition.y = y;
+
+        return 1;
+    }, "int", ["int", "int"])
+);
+
+// 阻止遊戲移動實體游標或限制游標範圍
+const replacedCursorAddresses = new Set([
+    setCursorPosAddress.toString()
+]);
+
+for (const [name, argsTypes] of [
+    ["SetPhysicalCursorPos", ["int", "int"]],
+    ["ClipCursor", ["pointer"]]
+]) {
+    const address = user32.findExportByName(name);
+
+    if (address === null) {
+        continue;
+    }
+
+    const addressKey = address.toString();
+
+    if (replacedCursorAddresses.has(addressKey)) {
+        continue;
+    }
+
+    replacedCursorAddresses.add(addressKey);
+
+    Interceptor.replace(
+        address,
+        new NativeCallback(function (...args) {
+            return 1;
+        }, "int", argsTypes)
+    );
+}
+
 for (const name of ["GetAsyncKeyState", "GetKeyState"]) {
     Interceptor.attach(user32.getExportByName(name), {
         onEnter(args) {
@@ -113,60 +135,8 @@ Interceptor.attach(user32.getExportByName("GetKeyboardState"), {
     }
 });
 
-
-
-
-const replacedCursorAddresses = new Set();
-
-function blockCursorApi(name, argsTypes) {
-    const address = user32.findExportByName(name);
-
-    if (address === null) {
-        return;
-    }
-
-    const addressKey = address.toString();
-
-    // 避免不同 API 指向相同位址時重複 Hook
-    if (replacedCursorAddresses.has(addressKey)) {
-        return;
-    }
-
-    replacedCursorAddresses.add(addressKey);
-
-    const original = new NativeFunction(
-        address,
-        "int",
-        argsTypes
-    );
-
-    Interceptor.replace(
-        address,
-        new NativeCallback(
-            function (...args) {
-                if (isTargetBackground()) {
-                    return 1;
-                }
-
-                return original(...args);
-            },
-            "int",
-            argsTypes
-        )
-    );
-}
-
-// 阻止背景遊戲移動實體游標
-blockCursorApi("SetCursorPos", ["int", "int"]);
-blockCursorApi("SetPhysicalCursorPos", ["int", "int"]);
-
-// 阻止背景遊戲鎖定實體游標
-blockCursorApi("ClipCursor", ["pointer"]);
-
 rpc.exports = {
 setcursor(hwnd, sx, sy, cx, cy) {
-    targetHwnd = ptr(hwnd);
-
     cursorPosition = {
         hwnd: ptr(hwnd),
         x: sx,
@@ -182,12 +152,10 @@ setcursor(hwnd, sx, sy, cx, cy) {
     cursorTimer = setTimeout(() => {
         cursorPosition = null;
         cursorTimer = null;
-    }, 500);
+    }, 400);
 },
 
     setkey(hwnd, vk, down) {
-        targetHwnd = ptr(hwnd);
-
         if (down) {
             keyboardHwnd = ptr(hwnd);
             pressed.add(vk);
@@ -203,7 +171,6 @@ setcursor(hwnd, sx, sy, cx, cy) {
     releaseall() {
         pressed.clear();
         keyboardHwnd = null;
-        targetHwnd = null;
     }
 };
 
