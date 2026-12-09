@@ -1,4 +1,6 @@
 import tkinter as tk
+import ctypes
+from ctypes import wintypes
 from tkinter import ttk, messagebox, simpledialog
 from tkinter import font as tkfont
 from pathlib import Path
@@ -27,6 +29,7 @@ from ui.macro_actions import MacroActionsMixin
 from ui.tree_drag import TreeDragMixin
 from ui.macro_editor import MacroEditorMixin
 from ui.log import LogMixin
+from core.input_recorder import InputRecorder
 
 
 class App(
@@ -85,6 +88,7 @@ class App(
         self.command_drag = None
         self.range_drag = None
         self.last_running = False
+        self.recorder = None
 
         self.windows = []
 
@@ -364,6 +368,17 @@ class App(
 
         self.add_command_button.pack(side=tk.LEFT)
 
+        self.record_button = self.create_colored_button(
+            command_header,
+            color="blue",
+            text="● 錄製",
+            command=self.toggle_recording,
+        )
+
+        self.record_button.pack(side=tk.LEFT, padx=(5, 0))
+
+        self.add_tooltip(self.record_button, "錄製鍵盤與滑鼠操作")
+
         self.macro_start_button = self.create_colored_button(
             command_header,
             color="green",
@@ -484,6 +499,91 @@ class App(
 
         self.window_combo.config(values=titles)
 
+    def toggle_recording(self):
+        if not self.current_data:
+            return
+
+        # 停止錄製
+        if self.recorder and self.recorder.recording:
+            commands = self.recorder.stop()
+            self.recorder = None
+
+            self.current_data["commands"].extend(commands)
+
+            self.save_current()
+            self.refresh_commands()
+
+            self.record_button.config(text="● 錄製")
+            return
+
+        if self.runner.is_running():
+            return
+
+            self.current_data["commands"].extend(commands)
+
+            self.save_current()
+            self.refresh_commands()
+
+            self.record_button.config(text="● 錄製")
+            return
+
+        # 確認背景執行目標
+        execution_mode = self.execution_mode_var.get()
+        hwnd = None
+
+        if execution_mode == "背景執行":
+            window = find_window(self.window_var.get())
+
+            if not window:
+                messagebox.showerror(
+                    "錄製失敗",
+                    "找不到唯一的目標視窗",
+                )
+                return
+
+            hwnd = window["hwnd"]
+
+        # 座標轉換
+        def coordinate_transform(x, y):
+            if execution_mode == "前景執行":
+                return x, y
+
+            point = wintypes.POINT(int(x), int(y))
+            user32 = ctypes.windll.user32
+
+            success = user32.ScreenToClient(
+                hwnd,
+                ctypes.byref(point),
+            )
+
+            if not success:
+                raise ctypes.WinError()
+
+            return point.x, point.y
+
+        # 排除錄製按鈕所在區域
+        left = self.record_button.winfo_rootx()
+        top = self.record_button.winfo_rooty()
+        right = left + self.record_button.winfo_width()
+        bottom = top + self.record_button.winfo_height()
+
+        def ignore_position(x, y):
+            return left <= x <= right and top <= y <= bottom
+
+        self.recorder = InputRecorder(
+            coordinate_transform=coordinate_transform,
+            ignore_position=ignore_position,
+        )
+
+        try:
+            self.recorder.start()
+        except Exception as error:
+            self.recorder = None
+            messagebox.showerror("錄製失敗", str(error))
+            return
+
+        self.record_button.config(text="■ 停止")
+
     def toggle_macro(self):
         if not self.current_path:
             return
@@ -535,6 +635,10 @@ class App(
 
         self.hotkey.stop()
         self.runner.stop()
+
+        if self.recorder:
+            self.recorder.stop()
+            self.recorder = None
 
         def finish():
             if self.runner.is_running():
