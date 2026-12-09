@@ -1,5 +1,6 @@
 import tkinter as tk
 import ctypes
+import time
 from ctypes import wintypes
 from tkinter import ttk, messagebox, simpledialog
 from tkinter import font as tkfont
@@ -89,6 +90,11 @@ class App(
         self.range_drag = None
         self.last_running = False
         self.recorder = None
+        self.recording_bar = None
+        self.recording_bar_stop_button = None
+        self.recording_started_at = None
+        self.recording_timer_id = None
+        self.recording_bar_drag = None
 
         self.windows = []
 
@@ -499,6 +505,106 @@ class App(
 
         self.window_combo.config(values=titles)
 
+    def show_recording_bar(self, hwnd):
+        self.recording_started_at = time.monotonic()
+
+        bar = tk.Toplevel(self.root)
+        self.recording_bar = bar
+
+        bar.overrideredirect(True)
+        bar.attributes("-topmost", True)
+        bar.configure(bg="#202124")
+
+        width = 126
+        height = 34
+        x = self.root.winfo_screenwidth() - width - 20
+
+        bar.geometry(f"{width}x{height}+{x}+20")
+
+        stop_button = tk.Button(
+            bar,
+            text="■",
+            command=self.toggle_recording,
+            bg="#d5002b",
+            fg="white",
+            activebackground="#b00020",
+            activeforeground="white",
+            relief="flat",
+            bd=0,
+            font=("Segoe UI", 11, "bold"),
+            cursor="hand2",
+            width=3,
+        )
+        stop_button.pack(side=tk.LEFT, padx=(5, 8), pady=4)
+        self.recording_bar_stop_button = stop_button
+
+        timer_label = tk.Label(
+            bar,
+            text="00:00:00",
+            bg="#202124",
+            fg="white",
+            font=("Segoe UI", 10, "bold"),
+        )
+        timer_label.pack(side=tk.LEFT, padx=(0, 8))
+
+        for widget in (bar, timer_label):
+            widget.bind("<ButtonPress-1>", self.start_recording_bar_drag)
+            widget.bind("<B1-Motion>", self.drag_recording_bar)
+
+        self.update_recording_bar()
+
+        # 將指定遊戲視窗帶到前景
+        user32 = ctypes.windll.user32
+        user32.ShowWindow(hwnd, 9)
+        user32.SetForegroundWindow(hwnd)
+
+    def update_recording_bar(self):
+        if not self.recording_bar or not self.recording_bar.winfo_exists():
+            return
+
+        elapsed = int(time.monotonic() - self.recording_started_at)
+
+        hours = elapsed // 3600
+        minutes = (elapsed % 3600) // 60
+        seconds = elapsed % 60
+
+        self.recording_bar.winfo_children()[1].config(
+            text=f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+        )
+
+        self.recording_timer_id = self.root.after(
+            250,
+            self.update_recording_bar,
+        )
+
+    def start_recording_bar_drag(self, event):
+        self.recording_bar_drag = (
+            event.x_root - self.recording_bar.winfo_x(),
+            event.y_root - self.recording_bar.winfo_y(),
+        )
+
+    def drag_recording_bar(self, event):
+        if not self.recording_bar_drag:
+            return
+
+        x = event.x_root - self.recording_bar_drag[0]
+        y = event.y_root - self.recording_bar_drag[1]
+
+        self.recording_bar.geometry(f"+{x}+{y}")
+
+    def close_recording_bar(self):
+        if self.recording_timer_id is not None:
+            self.root.after_cancel(self.recording_timer_id)
+            self.recording_timer_id = None
+
+        if self.recording_bar and self.recording_bar.winfo_exists():
+            self.recording_bar.destroy()
+
+        self.recording_bar = None
+        self.recording_started_at = None
+        self.recording_bar_drag = None
+        self.recording_bar_stop_button = None
+
     def toggle_recording(self):
         if not self.current_data:
             return
@@ -508,16 +614,7 @@ class App(
             commands = self.recorder.stop()
             self.recorder = None
 
-            self.current_data["commands"].extend(commands)
-
-            self.save_current()
-            self.refresh_commands()
-
-            self.record_button.config(text="● 錄製")
-            return
-
-        if self.runner.is_running():
-            return
+            self.close_recording_bar()
 
             self.current_data["commands"].extend(commands)
 
@@ -525,6 +622,11 @@ class App(
             self.refresh_commands()
 
             self.record_button.config(text="● 錄製")
+
+            self.root.deiconify()
+            self.root.lift()
+            self.root.focus_force()
+
             return
 
         # 確認背景執行目標
@@ -568,7 +670,21 @@ class App(
         bottom = top + self.record_button.winfo_height()
 
         def ignore_position(x, y):
-            return left <= x <= right and top <= y <= bottom
+            if left <= x <= right and top <= y <= bottom:
+                return True
+
+            if self.recording_bar_stop_button:
+                button = self.recording_bar_stop_button
+
+                bx = button.winfo_rootx()
+                by = button.winfo_rooty()
+                br = bx + button.winfo_width()
+                bb = by + button.winfo_height()
+
+                if bx <= x <= br and by <= y <= bb:
+                    return True
+
+            return False
 
         self.recorder = InputRecorder(
             coordinate_transform=coordinate_transform,
@@ -583,6 +699,9 @@ class App(
             return
 
         self.record_button.config(text="■ 停止")
+
+        if execution_mode == "背景執行":
+            self.show_recording_bar(hwnd)
 
     def toggle_macro(self):
         if not self.current_path:
@@ -639,6 +758,8 @@ class App(
         if self.recorder:
             self.recorder.stop()
             self.recorder = None
+
+        self.close_recording_bar()
 
         def finish():
             if self.runner.is_running():
