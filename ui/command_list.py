@@ -4,23 +4,26 @@ from tkinter import ttk
 
 class CommandListMixin:
     def update_command_scrollbar(self, event=None):
+        self.root.after_idle(self._refresh_command_scrollbar)
+
+    def _refresh_command_scrollbar(self):
         bbox = self.command_canvas.bbox("all")
 
         if not bbox:
+            self.command_scrollbar.pack_forget()
+            self.command_canvas.configure(scrollregion=(0, 0, 0, 0))
             return
 
         self.command_canvas.configure(scrollregion=bbox)
 
-        content_height = bbox[3] - bbox[1]
+        content_height = self.commands.winfo_reqheight()
         canvas_height = self.command_canvas.winfo_height()
 
         if content_height > canvas_height:
             if not self.command_scrollbar.winfo_ismapped():
                 self.command_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         else:
-            if self.command_scrollbar.winfo_ismapped():
-                self.command_scrollbar.pack_forget()
-
+            self.command_scrollbar.pack_forget()
             self.command_canvas.yview_moveto(0)
 
     def scroll_commands(self, event):
