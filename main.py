@@ -1,5 +1,5 @@
 import ctypes
-import tkinter as tk
+import customtkinter as ctk
 
 from ui.gui import App
 
@@ -7,7 +7,7 @@ from ui.gui import App
 def main():
     ctypes.windll.user32.SetProcessDPIAware()
 
-    root = tk.Tk()
+    root = ctk.CTk()
 
     App(root)
 

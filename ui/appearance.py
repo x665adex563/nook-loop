@@ -141,9 +141,15 @@ class AppearanceMixin:
 
         self.root.after_idle(lambda: apply_titlebar_theme(self.root, self.theme))
 
-        self.command_canvas.configure(
-            background=ttk.Style().lookup("TFrame", "background")
+        background = ttk.Style().lookup("TFrame", "background")
+
+        self.command_area.configure(
+            border_color=self.colors["border"],
+            fg_color=background,
+            bg_color=background,
         )
+
+        self.command_canvas.configure(background=background)
 
         self.update_status()
 

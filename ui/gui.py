@@ -1,4 +1,5 @@
 import tkinter as tk
+import customtkinter as ctk
 import ctypes
 import time
 from ctypes import wintypes
@@ -407,13 +408,13 @@ class App(
 
         self.macro_status_light.bind("<Button-1>", self.on_macro_status_click)
 
-        command_area = tk.Frame(
+        command_area = ctk.CTkFrame(
             self.editor_body,
-            background=self.colors["border"],
-            highlightbackground=self.colors["border"],
-            highlightcolor=self.colors["border"],
-            highlightthickness=2,
-            bd=0,
+            corner_radius=8,
+            border_width=1,
+            border_color=self.colors["border"],
+            fg_color=ttk.Style().lookup("TFrame", "background"),
+            bg_color=ttk.Style().lookup("TFrame", "background"),
         )
 
         command_area.pack(fill=tk.BOTH, expand=True, pady=(5, 0))
@@ -433,7 +434,13 @@ class App(
 
         self.command_canvas.configure(yscrollcommand=self.command_scrollbar.set)
 
-        self.command_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.command_canvas.pack(
+            side=tk.LEFT,
+            fill=tk.BOTH,
+            expand=True,
+            padx=8,
+            pady=8,
+        )
 
         self.commands = ttk.Frame(self.command_canvas)
 
