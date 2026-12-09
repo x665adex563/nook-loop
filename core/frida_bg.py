@@ -1,7 +1,6 @@
 import frida
 import threading
 
-
 HOOK_SCRIPT = """
 const user32 = Process.getModuleByName("user32.dll");
 const pressed = new Set();
@@ -114,30 +113,55 @@ Interceptor.attach(user32.getExportByName("GetKeyboardState"), {
     }
 });
 
-const setCursorPosAddress = user32.findExportByName("SetCursorPos");
 
-if (setCursorPosAddress !== null) {
-    const originalSetCursorPos = new NativeFunction(
-        setCursorPosAddress,
+
+
+const replacedCursorAddresses = new Set();
+
+function blockCursorApi(name, argsTypes) {
+    const address = user32.findExportByName(name);
+
+    if (address === null) {
+        return;
+    }
+
+    const addressKey = address.toString();
+
+    // 避免不同 API 指向相同位址時重複 Hook
+    if (replacedCursorAddresses.has(addressKey)) {
+        return;
+    }
+
+    replacedCursorAddresses.add(addressKey);
+
+    const original = new NativeFunction(
+        address,
         "int",
-        ["int", "int"]
+        argsTypes
     );
 
     Interceptor.replace(
-        setCursorPosAddress,
+        address,
         new NativeCallback(
-            function (x, y) {
+            function (...args) {
                 if (isTargetBackground()) {
                     return 1;
                 }
 
-                return originalSetCursorPos(x, y);
+                return original(...args);
             },
             "int",
-            ["int", "int"]
+            argsTypes
         )
     );
 }
+
+// 阻止背景遊戲移動實體游標
+blockCursorApi("SetCursorPos", ["int", "int"]);
+blockCursorApi("SetPhysicalCursorPos", ["int", "int"]);
+
+// 阻止背景遊戲鎖定實體游標
+blockCursorApi("ClipCursor", ["pointer"]);
 
 rpc.exports = {
 setcursor(hwnd, sx, sy, cx, cy) {
@@ -202,20 +226,25 @@ class FridaManager:
 
             def on_message(message, data):
                 if message.get("type") == "send":
-                    if message.get("payload") == "ready":
+                    payload = message.get("payload")
+
+                    if payload == "ready":
                         ready.set()
 
+                    elif isinstance(payload, dict):
+                        if payload.get("type") == "cursor-monitor":
+                            print(f"\n[Cursor Monitor] {payload['api']}", flush=True)
+                            print(f"Arguments: {payload['details']}", flush=True)
+
+                            for frame in payload.get("stack", []):
+                                print(f"  {frame}", flush=True)
+
                 elif message.get("type") == "error":
-                    error = message.get(
-                        "description", "未知錯誤"
-                    )
+                    error = message.get("description", "未知錯誤")
 
                     errors.append(error)
 
-                    print(
-                        f"[Frida] Script error: {error}",
-                        flush=True
-                    )
+                    print(f"[Frida] Script error: {error}", flush=True)
 
                     ready.set()
 
@@ -238,10 +267,7 @@ class FridaManager:
                 session.detach()
                 raise
 
-            self.sessions[pid] = {
-                "session": session,
-                "script": script
-            }
+            self.sessions[pid] = {"session": session, "script": script}
 
             print(f"[Frida] Ready PID: {pid}", flush=True)
 
@@ -256,9 +282,7 @@ class FridaManager:
         with self.lock:
             script = self.attach(pid)
 
-            script.exports_sync.setcursor(
-                hwnd, sx, sy, cx, cy
-            )
+            script.exports_sync.setcursor(hwnd, sx, sy, cx, cy)
 
     def detach(self, pid):
         with self.lock:
