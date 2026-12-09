@@ -209,7 +209,7 @@ class CommandListMixin:
 
             self.create_action_field(fields, command, default_action)
 
-            if action != "up":
+            if action not in ("up", "current_click"):
                 x_var = self.create_number_field(
                     fields, command, "x", "X", integer=True
                 )

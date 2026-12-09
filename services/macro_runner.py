@@ -283,6 +283,13 @@ class MacroRunner:
                 action = command.get("action", "tap")
                 duration = self._duration(command.get("duration", 0))
 
+            if action == "current_click":
+                if execution_mode != "foreground":
+                    raise ValueError("點擊目前位置僅支援前景執行模式")
+
+                input_handler.click_current_position()
+                return
+
             if action == "up" and command_type == "mouse":
                 x = mouse_position["x"]
                 y = mouse_position["y"]

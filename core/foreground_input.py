@@ -78,6 +78,13 @@ class ForegroundInput:
             if self.pressed_mouse is not None:
                 self.pressed_mouse = (int(x), int(y))
 
+    def click_current_position(self):
+        with self.lock:
+            self.mouse.press(Button.left)
+            self.pressed_mouse = True
+            self.mouse.release(Button.left)
+            self.pressed_mouse = None
+
     def release_all(self):
         errors = []
 

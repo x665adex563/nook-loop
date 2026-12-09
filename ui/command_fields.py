@@ -210,6 +210,9 @@ class CommandFieldsMixin:
         if command["type"] in ("mouse", "click", "move"):
             options["移動"] = "move"
 
+            if self.execution_mode_var.get() == "前景執行":
+                options["點擊"] = "current_click"
+
         reverse_options = {value: label for label, value in options.items()}
 
         variable = tk.StringVar(
