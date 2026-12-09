@@ -125,7 +125,7 @@ class App(
 
     def build_toolbar(self, parent):
         toolbar = ttk.Frame(parent)
-        toolbar.pack(side=tk.LEFT)
+        toolbar.pack(side=tk.RIGHT)
 
         self.log_button = ttk.Button(
             toolbar, text="📖", width=3, command=self.toggle_log
