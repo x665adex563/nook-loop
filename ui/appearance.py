@@ -57,6 +57,7 @@ class AppearanceMixin:
             (self.add_file_button, "blue"),
             (self.add_command_button, "blue"),
             (self.macro_start_button, "green"),
+            (self.record_button, "blue"),
         ):
             background, active, foreground = self.colors[color]
 

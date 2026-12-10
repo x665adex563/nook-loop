@@ -60,7 +60,7 @@ def apply_ttk_theme(root, theme, light_theme):
     if theme == "light":
         style.theme_use(light_theme)
 
-        root.configure(background=style.lookup("TFrame", "background"))
+        root.configure(fg_color=LIGHT["background"])
 
         return
 
@@ -68,7 +68,7 @@ def apply_ttk_theme(root, theme, light_theme):
 
     style.theme_use("clam")
 
-    root.configure(background=colors["background"])
+    root.configure(fg_color=colors["background"])
 
     style.configure(
         ".",
