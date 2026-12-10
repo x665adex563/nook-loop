@@ -363,7 +363,7 @@ class App(
             side=tk.LEFT, padx=(0, 8)
         )
 
-        self.kind_var = tk.StringVar(value="鍵盤輸入")
+        self.kind_var = tk.StringVar(value="鍵盤")
 
         self.kind_combo = ttk.Combobox(
             command_header,
