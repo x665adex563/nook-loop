@@ -8,3 +8,7 @@ data/macros/*
 
 # User preferences
 data/config.json
+
+# PyInstaller
+/build/
+/dist/
