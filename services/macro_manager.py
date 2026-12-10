@@ -1,12 +1,19 @@
 import json
 import re
+import sys
 from pathlib import Path
 
+PROJECT_DIR = Path(__file__).resolve().parents[1]
 
-DATA_DIR = Path(__file__).resolve().parents[1] / "data"
+if getattr(sys, "frozen", False):
+    DATA_DIR = Path(sys.executable).resolve().parent / "Data"
+else:
+    DATA_DIR = PROJECT_DIR / "data"
+
 MACROS_DIR = DATA_DIR / "macros"
 CONFIG_PATH = DATA_DIR / "config.json"
-DEFAULT_CONFIG_PATH = DATA_DIR / "config.default.json"
+DEFAULT_CONFIG_PATH = PROJECT_DIR / "data" / "config.default.json"
+
 
 class MacroManager:
     def __init__(self):
@@ -35,9 +42,7 @@ class MacroManager:
         index = 2
 
         while True:
-            candidate = path.with_name(
-                f"{path.stem} ({index}){path.suffix}"
-            )
+            candidate = path.with_name(f"{path.stem} ({index}){path.suffix}")
 
             if not candidate.exists():
                 return candidate
@@ -46,20 +51,14 @@ class MacroManager:
 
     def get_folders(self):
         return sorted(
-            [
-                path for path in MACROS_DIR.iterdir()
-                if path.is_dir()
-            ],
-            key=lambda path: path.name.casefold()
+            [path for path in MACROS_DIR.iterdir() if path.is_dir()],
+            key=lambda path: path.name.casefold(),
         )
 
     def get_macros(self, folder=None):
         directory = Path(folder) if folder else MACROS_DIR
 
-        return sorted(
-            directory.glob("*.json"),
-            key=lambda path: path.name.casefold()
-        )
+        return sorted(directory.glob("*.json"), key=lambda path: path.name.casefold())
 
     def get_all_macros(self):
         macros = self.get_macros()
@@ -88,12 +87,7 @@ class MacroManager:
         temporary = path.with_suffix(path.suffix + ".tmp")
 
         with temporary.open("w", encoding="utf-8") as file:
-            json.dump(
-                data,
-                file,
-                ensure_ascii=False,
-                indent=2
-            )
+            json.dump(data, file, ensure_ascii=False, indent=2)
 
         temporary.replace(path)
 
@@ -101,9 +95,7 @@ class MacroManager:
         name = self.validate_name(name)
         directory = Path(folder) if folder else MACROS_DIR
 
-        path = self.unique_path(
-            directory / f"{name}.json"
-        )
+        path = self.unique_path(directory / f"{name}.json")
 
         data = {
             "name": path.stem,
@@ -111,11 +103,8 @@ class MacroManager:
             "hotkey": "",
             "window_title": "",
             "execution_mode": "background",
-            "repeat": {
-                "mode": "once",
-                "interval": 30
-            },
-            "commands": []
+            "repeat": {"mode": "once", "interval": 30},
+            "commands": [],
         }
 
         self.save(path, data)
@@ -194,9 +183,7 @@ class MacroManager:
             if directory.parent != MACROS_DIR:
                 raise ValueError("不支援巢狀資料夾")
 
-        destination = self.unique_path(
-            directory / path.name
-        )
+        destination = self.unique_path(directory / path.name)
 
         data = self.load(path)
         data["name"] = destination.stem
@@ -217,8 +204,7 @@ class MacroManager:
 
     def get_folder_state(self, folder):
         states = [
-            self.load(path).get("enabled", False)
-            for path in self.get_macros(folder)
+            self.load(path).get("enabled", False) for path in self.get_macros(folder)
         ]
 
         if not states or not any(states):

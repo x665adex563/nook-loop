@@ -2,3 +2,4 @@ frida==17.27.5
 pillow==13.0.0
 pynput==1.8.2
 customtkinter==6.0.0
+pyinstaller==6.17.0
