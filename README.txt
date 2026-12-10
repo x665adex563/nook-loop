@@ -3,6 +3,9 @@
 ## Requirements
 - Windows 10 / 11 (x64)
 
+## Download
+[Download NookLoop for Windows](下載網址)
+
 ## Installation
 1. Extract the ZIP file.
 2. Open the `NookLoop` folder.
